@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "google-search-analytics-mcp"
+version = "0.1.0"
+description = "Universal local MCP connector for Google Search Console and GA4"
+requires-python = ">=3.12"
+dependencies = [
+  "mcp[cli]>=1.9,<2",
+  "google-auth-oauthlib>=1.2,<2",
+  "google-api-python-client>=2.170,<3",
+  "google-analytics-data>=0.18,<1",
+  "keyring>=25,<26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<9", "ruff>=0.11,<1"]
+
+[project.scripts]
+google-search-analytics-mcp = "google_search_analytics_mcp.installer:main"
+
+[tool.setuptools.packages.find]
+include = ["google_search_analytics_mcp*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
