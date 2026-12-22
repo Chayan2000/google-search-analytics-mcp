@@ -1,73 +1,147 @@
-# Google Search Console + GA4 MCP
+# Google Search Console + GA4 MCP server
 
-One MCP tool package for Claude Desktop, Hermes, and Codex. It runs locally over stdio and provides the same read-only Google tools in each compatible client.
+Lets your AI tool read your Google Search Console and Google Analytics 4 (GA4)
+data. It works with Claude, Codex, Hermes, Antigravity, Gemini CLI and other
+tools that support local MCP servers.
 
-## Current status
+- **Read-only:** it can't change anything in Search Console or Analytics.
+- **Local:** it runs on your computer. Your Google sign-in is stored in the
+  operating system's password store (Windows Credential Manager on Windows), not
+  in a file.
+- **Your own Google Cloud app:** there's no hosted sign-in service, so you create
+  your own free OAuth client (step 2).
 
-This is a **private, local-first MVP**. It can install the same MCP server into Claude, Hermes, and Codex, then open Google's OAuth consent flow and discover sites/properties. The private build uses a local OAuth client JSON file and stores tokens in the operating system keyring. The Hermes MCP handshake was exercised in an isolated config; Claude and Codex setup behavior has unit-test coverage but was not verified in installed client applications here.
+The data your AI tool reads is sent to that tool's AI provider, like anything
+else in your chat.
 
-The **public, hosted “Connect Google” service is not implemented yet**. End users will not need their own Cloud project in that version, but it requires a publisher-owned OAuth app, a stable HTTPS domain/callback, production consent and any required Google verification, plus secure per-user token storage. Do not distribute or commit this private build's `client_secret.json` or tokens.
+> Using it with [seo-pilot](https://github.com/Chayan2000/hermes-seo-bot-team)?
+> Do steps 1 and 2 here, then run seo-pilot's installer. It does step 3 for you.
 
-## Install locally
+## Setup
 
-Use Python 3.12 or later and install this package in the Python environment that will launch the MCP server:
+### 1. Install
+
+You need [Python](https://www.python.org/downloads/) 3.12 or later. On macOS and
+Linux, type `python3` instead of `python`.
 
 ```sh
-python -m pip install -e .
+python -m pip install https://github.com/Chayan2000/google-search-analytics-mcp/archive/refs/heads/main.zip
 ```
 
-For development and tests:
+### 2. Create your Google OAuth file
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a
+   project.
+2. Turn on these APIs: **Google Search Console API**, **Google Analytics Data
+   API** and **Google Analytics Admin API**.
+3. Set up the OAuth consent screen. If the app is in testing mode, add your own
+   Google address as a test user.
+4. Create an **OAuth client ID** of type **Desktop app** and download its JSON
+   file.
+
+Keep that file private. Never share it or commit it to Git.
+
+### 3. Add it to your AI tool
+
+**Claude Desktop, Codex or Hermes** (use `claude`, `codex`, `hermes` or `all`):
 
 ```sh
+python -m google_search_analytics_mcp.installer setup --client claude --oauth-client-file "/path/to/client_secret.json"
+```
+
+A matching entry is left alone. A different entry with the same name is reported,
+not overwritten. For Claude Desktop, `--replace` backs up the old entry and
+replaces it; for Codex and Hermes, remove the old entry in the tool first.
+
+**Claude Code:**
+
+```sh
+claude mcp add --scope user google_search_analytics -e GOOGLE_OAUTH_CLIENT_FILE=/path/to/client_secret.json -- python -m google_search_analytics_mcp.server
+```
+
+**Other tools:** add this to the tool's MCP settings:
+
+```json
+{
+  "mcpServers": {
+    "google-search-analytics": {
+      "command": "python",
+      "args": ["-m", "google_search_analytics_mcp.server"],
+      "env": { "GOOGLE_OAUTH_CLIENT_FILE": "/path/to/client_secret.json" }
+    }
+  }
+}
+```
+
+If the tool can't start the server, replace `python` with the full path to the
+Python you used in step 1.
+
+### 4. Sign in
+
+Restart your AI tool and ask it to connect Google. A browser opens for you to
+approve read-only access. Other tools on the same computer account then share
+that sign-in.
+
+## Use it
+
+Ask in plain language:
+
+- "List my Search Console sites and GA4 properties."
+- "For `https://example.com/`, show clicks, impressions, CTR and position by
+  query for 1 to 30 November 2026."
+- "For GA4 property `123456789`, report sessions and users by date for the last
+  30 days."
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `google_connect` | Signs in if needed, then lists your sites and GA4 properties |
+| `search_console_sites` | Lists the Search Console sites you can access |
+| `search_console_query` | Clicks, impressions, CTR and position, by `query`, `page`, `country`, `device`, `searchAppearance` or `date`. Up to 1,000 rows; the end date must be before today |
+| `analytics_properties` | Lists the GA4 properties you can access |
+| `analytics_report` | Runs a GA4 report. By default: sessions, users and page views by date. Up to 10,000 rows |
+| `list_google_accounts` | Shows whether the default account is connected. It doesn't list extra accounts |
+| `google_disconnect` | Deletes the saved sign-in from this computer |
+
+### More than one Google account
+
+Every tool except `list_google_accounts` takes an optional `account_id`, a short
+name you choose, such as `client-a`. Each name has its own sign-in. Leave it out
+to use the default account.
+
+To open sign-in in a particular Chrome profile, set
+`GOOGLE_OAUTH_CHROME_PROFILE_CLIENT_A` (your name in capitals, with `-` as `_`)
+to the profile's folder name, such as `Profile 3`. You can find it at
+`chrome://version`.
+
+## If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| "Google API request failed; details were suppressed" | The server hides error details to protect your sign-in. Check that the JSON file path is right, all three APIs are on, and your account can access the site or property. |
+| Google says access is blocked | Add your Google address as a test user on the OAuth consent screen. |
+| You have to sign in again every week | Google ends sign-ins after 7 days while an OAuth app is in testing mode. |
+| The tools don't appear | Restart the AI tool, and check it uses the same Python as step 1. |
+
+## Remove access
+
+Ask your AI tool to run `google_disconnect`, then remove the app in your
+[Google Account's connections](https://myaccount.google.com/connections).
+
+## Development
+
+```sh
+git clone https://github.com/Chayan2000/google-search-analytics-mcp.git
+cd google-search-analytics-mcp
 python -m pip install -e ".[dev]"
 python -m pytest -q
 python -m ruff check .
 ```
 
-Provide a local Google OAuth Desktop-client JSON file. In this private build, use the developer's authorized file; never put it in source control or a shared package. Then configure one client:
+[docs/architecture.md](docs/architecture.md) covers the design, and a possible
+hosted version that wouldn't need your own OAuth file. That version isn't built.
 
-```sh
-google-search-analytics-mcp setup --client claude --oauth-client-file "C:/path/to/client_secret.json"
-google-search-analytics-mcp setup --client hermes --oauth-client-file "C:/path/to/client_secret.json"
-google-search-analytics-mcp setup --client codex --oauth-client-file "C:/path/to/client_secret.json"
-```
+## License
 
-Or try all three:
-
-```sh
-google-search-analytics-mcp setup --client all --oauth-client-file "C:/path/to/client_secret.json"
-```
-
-The installer preserves other Claude MCP entries and refuses to overwrite a conflicting Claude entry unless `--replace` is passed; replacement first creates a `.bak` backup. Hermes and Codex are configured through their native MCP CLIs. For Hermes, setup confirms enabling all tools discovered from this connector. For Hermes and Codex, setup reads the exact named entry before acting: a matching entry is left unchanged, while a conflicting entry is reported and must be removed in the client before rerunning setup. The installer never replaces an existing Hermes/Codex entry automatically. If a client is not installed, install it and rerun setup for that client. Restart the selected AI client(s) after setup so they discover the tools.
-
-For a source checkout, invoke the installer with the same Python environment used to install the package:
-
-```sh
-python -m google_search_analytics_mcp.installer setup --client claude --oauth-client-file "C:/path/to/client_secret.json"
-```
-
-## Sign in and use
-
-On the first Google tool call, a browser opens for Google consent. Approve the read-only Search Console and Analytics access. The connector stores the OAuth grant in the OS keyring (Windows Credential Manager on Windows). Other configured clients running under the same OS account reuse that local grant.
-
-Ask your AI client naturally, for example:
-
-- “List my Search Console sites and GA4 properties.”
-- “For `https://example.com/`, show clicks, impressions, CTR, and position by query for 2026-11-01 through 2026-11-30.”
-- “For GA4 property `123456789`, report sessions, users, and page views by date for the last 30 days.”
-
-## Tools
-
-- `google_connect` — sign in if needed, then discover accessible Search Console sites and GA4 properties.
-- `search_console_sites` — list accessible sites.
-- `search_console_query` — read clicks, impressions, CTR, and position; dimensions: `query`, `page`, `country`, `device`, `searchAppearance`, `date`; maximum 1,000 rows. Search Console end dates must be before today.
-- `analytics_properties` — list accessible GA4 properties.
-- `analytics_report` — run a GA4 report. Defaults to the `date` dimension and `sessions`, `totalUsers`, and `screenPageViews` metrics.
-- `google_disconnect` — remove this connector's local keyring credentials. To revoke Google's grant fully, also remove the app from Google Account security settings.
-
-MCP clients may prefix tool names with the configured server name, for example `mcp_google_search_analytics_search_console_query`.
-
-## Public one-click version: required next phase
-
-To remove the OAuth JSON requirement for end users, ship a hosted Streamable HTTP MCP endpoint backed by the publisher's Google OAuth app. The hosted service must bind each Google grant to its own user/session, encrypt tokens at rest, isolate every request by user, minimize retention, support deletion/revocation, and never log OAuth codes or tokens. The local keyring implementation must remain local-only. The personal OAuth client and its secret are not suitable for distribution. See [the architecture and release gates](docs/architecture.md) for the proposed hosted flow.
-
+[MIT](LICENSE)
