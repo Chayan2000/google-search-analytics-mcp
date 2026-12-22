@@ -49,7 +49,7 @@ def _chrome_executable() -> Optional[str]:
 def _register_account_browser(account_id: Optional[str]) -> None:
     """Register a webbrowser handler that opens a specific Chrome profile for this account.
 
-    Set GOOGLE_OAUTH_CHROME_PROFILE_<ACCOUNT_ID> (e.g. GOOGLE_OAUTH_CHROME_PROFILE_SPROUTMEDIA)
+    Set GOOGLE_OAUTH_CHROME_PROFILE_<ACCOUNT_ID> (e.g. GOOGLE_OAUTH_CHROME_PROFILE_CLIENT_A)
     to the Chrome profile directory name (for example "Profile 3", found in
     chrome://version under "Profile Path"). When unset, Google's normal default-browser
     behavior is used, which may reuse whichever Chrome profile is already signed in.
